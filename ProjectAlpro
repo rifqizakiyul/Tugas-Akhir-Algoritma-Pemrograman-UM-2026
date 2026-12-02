@@ -1,5 +1,3 @@
-// GAS CUMLAUDE - Membangun Konsistensi Belajar Mahasiswa dengan Target Belajar, Tracking Otomatis, dan Streak
-// Khusus Windows. Compile: g++ -std=c++11 gas_cumlaude.cpp -o gas_cumlaude.exe
 #define NOMINMAX
 #include <iostream>
 #include <fstream>
@@ -8,31 +6,30 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <windows.h>   // Sleep
-#include <conio.h>     // _kbhit, _getch (deteksi tombol tanpa Enter)
+#include <windows.h>
+#include <conio.h>
 using namespace std;
 
 const int MAKS_CATATAN = 5000, MAKS_MATKUL = 20;
-struct Catatan {                       // satu sesi belajar
-    time_t mulai; int hari, detik;     // waktu mulai, nomor hari, durasi (tanpa waktu jeda)
-    string selesai, matkul, progres;   // jam selesai (HH:MM), mata kuliah, progres belajar
+struct Catatan {
+    time_t mulai; int hari, detik;
+    string selesai, matkul, progres;
 };
 Catatan riwayat[MAKS_CATATAN];
 string daftarMatkul[MAKS_MATKUL];
 int jumlahCatatan = 0, jumlahMatkul = 0;
-double targetJam = 0;                  // target belajar per hari (jam), 0 = belum diatur
+double targetJam = 0;
 
-// ---------- Input dan format ----------
 bool tanyaBaris(const string& tanya, string& s) { cout << tanya << flush; return (bool)getline(cin, s); }
 double bacaAngka(const string& tanya, double lo, double hi, double jikaTutup = -1) {
     string s;
     while (tanyaBaris(tanya, s)) {
-        for (char& c : s) if (c == ',') c = '.';                  // "1,5" juga diterima
+        for (char& c : s) if (c == ',') c = '.';
         char* akhir; double v = strtod(s.c_str(), &akhir);
         if (akhir != s.c_str() && *akhir == '\0' && v >= lo && v <= hi) return v;
         cout << "Masukkan angka " << lo << " sampai " << hi << ".\n";
     }
-    if (jikaTutup >= 0) return jikaTutup;                         // input ditutup (Ctrl+Z)
+    if (jikaTutup >= 0) return jikaTutup;
     cout << "\nInput ditutup. Program berhenti.\n"; exit(0);
 }
 int bacaInt(const string& tanya, int lo, int hi, int jikaTutup = -1) {
@@ -42,7 +39,7 @@ int bacaInt(const string& tanya, int lo, int hi, int jikaTutup = -1) {
         cout << "Harus bilangan bulat.\n";
     }
 }
-string rapi(string s) {                // aman disimpan: ';' diganti ',', spasi pinggir dibuang
+string rapi(string s) {
     for (char& c : s) if (c == ';') c = ','; else if (c == '\t' || c == '\r' || c == '\n') c = ' ';
     size_t a = s.find_first_not_of(' ');
     return a == string::npos ? "" : s.substr(a, s.find_last_not_of(' ') - a + 1);
@@ -50,26 +47,24 @@ string rapi(string s) {                // aman disimpan: ';' diganti ',', spasi 
 string fmt(int d) { char b[16]; sprintf(b, "%02d:%02d:%02d", d / 3600, d % 3600 / 60, d % 60); return b; }
 string waktuStr(time_t t, const char* f) { char b[24]; strftime(b, sizeof(b), f, localtime(&t)); return b; }
 
-// ---------- Hari, target, streak ----------
-int nomorHari(time_t t) {              // nomor urut hari, untuk membandingkan tanggal
+int nomorHari(time_t t) {
     tm w = *localtime(&t); w.tm_hour = 12; w.tm_min = 0; w.tm_sec = 0; w.tm_isdst = -1;
     return (int)((mktime(&w) + 43200) / 86400);
 }
 int targetDetik() { return (int)(targetJam * 3600 + 0.5); }
-int totalHari(int h) {                 // total belajar (semua mata kuliah) pada hari h
+int totalHari(int h) {
     int total = 0;
     for (int i = 0; i < jumlahCatatan; i++) if (riwayat[i].hari == h) total += riwayat[i].detik;
     return total;
 }
-int hitungStreak() {                   // hari berturut-turut yang total belajarnya >= target
+int hitungStreak() {
     int h = nomorHari(time(0)), streak = 0;
-    if (totalHari(h) < targetDetik()) h--;                        // hari ini belum terpenuhi: belum dianggap putus
+    if (totalHari(h) < targetDetik()) h--;
     while (totalHari(h) >= targetDetik()) { streak++; h--; }
     return streak;
 }
 
-// ---------- File ----------
-void simpanRencana() {                 // file kecil, ditulis ulang: baris 1 = target jam, sisanya = mata kuliah
+void simpanRencana() {
     ofstream f("rencana.txt");
     f << targetJam << "\n";
     for (int i = 0; i < jumlahMatkul; i++) f << daftarMatkul[i] << "\n";
@@ -80,17 +75,16 @@ void muatRencana() {
     if (targetJam < 0.01 || targetJam > 24) targetJam = 0;
     while (jumlahMatkul < MAKS_MATKUL && getline(f, s)) if (!(s = rapi(s)).empty()) daftarMatkul[jumlahMatkul++] = s;
 }
-void muatRiwayat() {                   // riwayat hanya ditambah (tidak pernah ditulis ulang)
+void muatRiwayat() {
     ifstream f("riwayat.txt"); string s;
-    while (jumlahCatatan < MAKS_CATATAN && getline(f, s)) {       // format: mulai;selesai;matkul;detik;progres
+    while (jumlahCatatan < MAKS_CATATAN && getline(f, s)) {
         istringstream is(s); string w, j, m, d, p;
         if (!(getline(is, w, ';') && getline(is, j, ';') && getline(is, m, ';') && getline(is, d, ';') && getline(is, p))) continue;
         time_t t = (time_t)atoll(w.c_str()); int detik = atoi(d.c_str());
-        if (t > 0 && detik > 0) riwayat[jumlahCatatan++] = {t, nomorHari(t), detik, j, m, p};   // baris rusak dilewati
+        if (t > 0 && detik > 0) riwayat[jumlahCatatan++] = {t, nomorHari(t), detik, j, m, p};
     }
 }
 
-// ---------- Rencana Belajar (target dan mata kuliah) ----------
 int pilihMatkul() {
     cout << "\nPilih mata kuliah:\n";
     for (int i = 0; i < jumlahMatkul; i++) cout << i + 1 << ". " << daftarMatkul[i] << "\n";
@@ -106,7 +100,7 @@ void tambahMatkul() {
     daftarMatkul[jumlahMatkul++] = nama; simpanRencana();
     cout << "Ditambahkan: " << nama << "\n";
 }
-void hapusMatkul() {                   // hanya dari daftar pilihan; riwayat belajarnya tetap ada
+void hapusMatkul() {
     if (jumlahMatkul <= 1) { cout << "Minimal harus ada 1 mata kuliah.\n"; return; }
     int idx = pilihMatkul();
     cout << "Dihapus dari daftar: " << daftarMatkul[idx] << " (riwayat belajarnya tetap tersimpan).\n";
@@ -126,8 +120,7 @@ void rencanaBelajar() {
     } while (p != 0);
 }
 
-// ---------- Gas Belajar (stopwatch Open Time) ----------
-void kosongkanTombol() { while (_kbhit()) _getch(); }             // buang tombol yang menumpuk (panah = 2 kode)
+void kosongkanTombol() { while (_kbhit()) _getch(); }
 void gasBelajar() {
     int m = pilihMatkul(); string s;
     if (!tanyaBaris("Tekan Enter untuk mulai belajar...", s)) return;
@@ -135,18 +128,18 @@ void gasBelajar() {
     while (true) {
         time_t sekarang = time(0); total += (int)(sekarang - t0); t0 = sekarang;
         cout << "\rBelajar: " << fmt(total) << "   (tekan tombol apa saja untuk jeda)   " << flush;
-        if (_kbhit()) {                                           // tombol apa saja = jeda, waktu berhenti
+        if (_kbhit()) {
             kosongkanTombol();
             cout << "\n[JEDA] Waktu belajar: " << fmt(total) << "\n1. Lanjutkan\n2. Selesai\n";
-            if (bacaInt("Pilih: ", 1, 2, 2) == 2) break;          // input ditutup dianggap Selesai
-            t0 = time(0); kosongkanTombol();                      // waktu saat menu terbuka tidak dihitung
+            if (bacaInt("Pilih: ", 1, 2, 2) == 2) break;
+            t0 = time(0); kosongkanTombol();
         }
         Sleep(100);
     }
     cout << "\n";
     if (total < 1) { cout << "Waktu belajar terlalu singkat, tidak dicatat.\n"; return; }
     string progres;
-    do {                                                          // progres wajib diisi
+    do {
         if (!tanyaBaris("Apa progres belajarmu kali ini? (wajib diisi): ", progres)) { progres = "(tidak diisi)"; break; }
         progres = rapi(progres);
     } while (progres.empty());
@@ -160,16 +153,15 @@ void gasBelajar() {
          << fmt(targetDetik()) << ". Streak: " << hitungStreak() << " hari.\n";
 }
 
-// ---------- Cek Progres ----------
 void cekProgres() {
     int m = pilihMatkul(), x = bacaInt("Tampilkan berapa hari ke belakang (1-365)? ", 1, 365);
     int hariIni = nomorHari(time(0)); bool ada = false;
     cout << "\nProgres " << daftarMatkul[m] << " - " << x << " hari terakhir\n";
-    for (int h = hariIni - x + 1; h <= hariIni; h++) {            // hari terlama dulu
+    for (int h = hariIni - x + 1; h <= hariIni; h++) {
         int sesi = 0, total = 0;
         for (int i = 0; i < jumlahCatatan; i++)
             if (riwayat[i].hari == h && riwayat[i].matkul == daftarMatkul[m]) { sesi++; total += riwayat[i].detik; }
-        for (int i = 0, tampil = 0; i < jumlahCatatan && sesi > 0; i++) {   // di dalam hari: sesi terlama dulu
+        for (int i = 0, tampil = 0; i < jumlahCatatan && sesi > 0; i++) {
             if (riwayat[i].hari != h || riwayat[i].matkul != daftarMatkul[m]) continue;
             if (tampil++ == 0) cout << "\n" << waktuStr(riwayat[i].mulai, "%d-%m-%Y") << "  (" << sesi << " sesi, " << fmt(total) << ")\n";
             cout << "  " << waktuStr(riwayat[i].mulai, "%H:%M") << "  " << fmt(riwayat[i].detik) << "  " << riwayat[i].progres << "\n";
@@ -179,10 +171,9 @@ void cekProgres() {
     if (!ada) cout << "\nBelum ada catatan belajar " << daftarMatkul[m] << " pada rentang ini.\n";
 }
 
-// ---------- Menu utama ----------
 int main() {
     muatRencana(); muatRiwayat();
-    while (targetJam <= 0 || jumlahMatkul == 0) {                 // pertama kali: wajib isi target dan minimal 1 matkul
+    while (targetJam <= 0 || jumlahMatkul == 0) {
         cout << "\nAtur rencana belajarmu dulu: isi target harian dan minimal 1 mata kuliah.\n";
         rencanaBelajar();
     }
